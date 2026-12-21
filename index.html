@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>番茄专注 · 任务看板</title>
+  <meta name="description" content="一个轻量、美观、即开即用的番茄钟与待办任务看板工具，支持任务绑定计时、拖拽流转和专注统计。" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --background: #f6f7fb;
+      --content: #ffffff;
+      --card: #ffffff;
+      --card-border: #e5e7eb;
+      --border: #d8dce3;
+      --foreground: #111827;
+      --muted-foreground: #6b7280;
+      --placeholder: #9ca3af;
+      --primary: #e04f3e;
+      --primary-foreground: #ffffff;
+      --secondary: #f3f4f6;
+      --secondary-foreground: #1f2937;
+      --accent: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #e04f3e;
+      --chart-2: #2563eb;
+      color-scheme: light;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0f1115;
+        --content: #161920;
+        --card: #161920;
+        --card-border: #262b36;
+        --border: #323947;
+        --foreground: #f3f4f6;
+        --muted-foreground: #9ca3af;
+        --placeholder: #6b7280;
+        --primary: #f26b5b;
+        --primary-foreground: #ffffff;
+        --secondary: #222733;
+        --secondary-foreground: #e5e7eb;
+        --accent: #60a5fa;
+        --success: #4ade80;
+        --warning: #fbbf24;
+        --error: #f87171;
+        --chart-1: #f26b5b;
+        --chart-2: #60a5fa;
+        color-scheme: dark;
+      }
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: var(--background);
+      color: var(--foreground);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .surface-card {
+      background-color: var(--card);
+      border: 1px solid var(--border);
+    }
+
+    .surface-subtle {
+      background-color: color-mix(in srgb, var(--foreground) 4%, var(--card));
+      border: 1px solid var(--card-border);
+    }
+
+    .soft-primary {
+      background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+      color: var(--primary);
+    }
+
+    .soft-success {
+      background-color: color-mix(in srgb, var(--success) 13%, transparent);
+      color: var(--success);
+    }
+
+    .soft-warning {
+      background-color: color-mix(in srgb, var(--warning) 14%, transparent);
+      color: var(--warning);
+    }
+
+    .soft-error {
+      background-color: color-mix(in srgb, var(--error) 13%, transparent);
+      color: var(--error);
+    }
+
+    .task-card {
+      background-color: var(--background);
+      border: 1px solid var(--card-border);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+
+    .task-card:hover {
+      border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px color-mix(in srgb, var(--foreground) 6%, transparent);
+    }
+
+    .task-card.is-active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 18%, transparent);
+    }
+
+    .task-card.is-dragging {
+      opacity: 0.45;
+      transform: scale(0.98);
+    }
+
+    .kanban-col.is-dragover {
+      border-color: var(--primary);
+      background-color: color-mix(in srgb, var(--primary) 6%, var(--card));
+    }
+
+    .progress-ring-circle {
+      transition: stroke-dashoffset 0.35s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.25s ease;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      transition: opacity 0.15s ease, transform 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.92;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-ghost {
+      background-color: transparent;
+      color: var(--muted-foreground);
+      border: 1px solid var(--card-border);
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-ghost:hover {
+      background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+      color: var(--foreground);
+      border-color: var(--border);
+    }
+
+    .mode-tab {
+      color: var(--muted-foreground);
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+
+    .mode-tab.is-active {
+      background-color: var(--card);
+      color: var(--foreground);
+      box-shadow: 0 1px 4px color-mix(in srgb, var(--foreground) 8%, transparent);
+    }
+
+    .toast-enter {
+      animation: toastIn 0.22s ease forwards;
+    }
+
+    @keyframes toastIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .bar-fill {
+      transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="antialiased m-0 p-0">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
+    <!-- 顶部栏 -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl soft-primary flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="13" r="8"></circle>
+            <path d="M12 9v4l2.5 2.5"></path>
+            <path d="M9 2h6"></path>
+            <path d="M12 2v3"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-[var(--foreground)] truncate">
+            番茄专注 · 任务看板
+          </h1>
+          <p id="header-date" class="text-xs text-[var(--muted-foreground)]"></p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="sound-toggle-btn" type="button" class="btn-ghost rounded-lg px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer" title="开关完成提示音">
+          <svg id="sound-icon-on" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="sound-icon-off" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+          <span id="sound-label">提示音开</span>
+        </button>
+
+        <button id="open-settings-btn" type="button" class="btn-ghost rounded-lg px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span>设置</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主体布局：桌面端左计时器+统计、右三列看板；移动端垂直堆叠 -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- 左侧：番茄钟与今日统计 -->
+      <section class="lg:col-span-4 space-y-4 min-w-0">
+        <!-- 计时器卡片 -->
+        <div class="surface-card rounded-2xl p-5 space-y-5">
+          <!-- 模式切换 -->
+          <div class="surface-subtle rounded-xl p-1 grid grid-cols-3 gap-1" role="tablist" aria-label="计时模式">
+            <button type="button" data-mode="focus" class="mode-tab is-active rounded-lg py-1.5 text-xs font-medium cursor-pointer">
+              专注
+            </button>
+            <button type="button" data-mode="short" class="mode-tab rounded-lg py-1.5 text-xs font-medium cursor-pointer">
+              短休
+            </button>
+            <button type="button" data-mode="long" class="mode-tab rounded-lg py-1.5 text-xs font-medium cursor-pointer">
+              长休
+            </button>
+          </div>
+
+          <!-- 圆环倒计时 -->
+          <div class="flex flex-col items-center justify-center py-1">
+            <div class="relative w-52 h-52 sm:w-56 sm:h-56 flex items-center justify-center">
+              <svg class="w-full h-full" viewBox="0 0 220 220" aria-hidden="true">
+                <circle
+                  cx="110"
+                  cy="110"
+                  r="96"
+                  fill="none"
+                  stroke="var(--card-border)"
+                  stroke-width="10"
+                ></circle>
+                <circle
+                  id="progress-ring"
+                  class="progress-ring-circle"
+                  cx="110"
+                  cy="110"
+                  r="96"
+                  fill="none"
+                  stroke="var(--primary)"
+                  stroke-width="10"
+                  stroke-linecap="round"
+                  stroke-dasharray="603.1858"
+                  stroke-dashoffset="0"
+                ></circle>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+                <span id="mode-status-label" class="text-xs font-medium text-[var(--muted-foreground)] mb-1">
+                  准备专注
+                </span>
+                <div id="timer-display" class="text-5xl font-semibold font-mono tabular-nums tracking-tight text-[var(--foreground)]">
+                  25:00
+                </div>
+                <div id="cycle-dots" class="flex items-center gap-1.5 mt-3" title="每完成 4 个专注轮次建议长休"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 当前绑定任务 -->
+          <div id="active-task-box" class="surface-subtle rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 min-w-0">
+            <div class="min-w-0 flex-1">
+              <div class="text-xs text-[var(--muted-foreground)]">当前专注任务</div>
+              <div id="active-task-title" class="text-sm font-medium text-[var(--foreground)] truncate mt-0.5">
+                未绑定任务（点击右侧任务上的专注图标）
+              </div>
+            </div>
+            <button id="clear-active-task-btn" type="button" class="hidden text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-2 py-1 rounded-md cursor-pointer shrink-0">
+              取消
+            </button>
+          </div>
+
+          <!-- 控制按钮 -->
+          <div class="flex items-center justify-center gap-2.5">
+            <button id="reset-btn" type="button" class="btn-ghost rounded-xl px-3.5 py-2.5 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer" title="重置 (R)">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                <path d="M3 3v5h5"></path>
+              </svg>
+              <span>重置</span>
+            </button>
+
+            <button id="start-pause-btn" type="button" class="btn-primary rounded-xl px-7 py-2.5 text-sm font-medium inline-flex items-center gap-2 flex-1 justify-center cursor-pointer shadow-sm" title="开始 / 暂停 (Space)">
+              <svg id="play-icon" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="6 4 20 12 6 20 6 4"></polygon>
+              </svg>
+              <svg id="pause-icon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+              </svg>
+              <span id="start-pause-label">开始专注</span>
+            </button>
+
+            <button id="skip-btn" type="button" class="btn-ghost rounded-xl px-3.5 py-2.5 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer" title="完成当前轮次并切换">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="5 4 15 12 5 20 5 4"></polygon>
+                <line x1="19" y1="5" x2="19" y2="19"></line>
+              </svg>
+              <span>跳过</span>
+            </button>
+          </div>
+
+          <p class="text-xs text-[var(--muted-foreground)] text-center">
+            快捷键：<kbd class="px-1.5 py-0.5 rounded surface-subtle font-mono text-[var(--foreground)]">Space</kbd> 开始/暂停 · <kbd class="px-1.5 py-0.5 rounded surface-subtle font-mono text-[var(--foreground)]">R</kbd> 重置
+          </p>
+        </div>
+
+        <!-- 今日统计卡片 -->
+        <div class="surface-card rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-[var(--foreground)]">今日专注统计</h2>
+            <span id="goal-badge" class="text-xs font-medium soft-primary px-2 py-0.5 rounded-full tabular-nums">
+              0 / 8 番茄
+            </span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5 text-center">
+            <div class="surface-subtle rounded-xl py-2.5 px-2">
+              <div id="stat-today-pomos" class="text-xl font-semibold tabular-nums text-[var(--foreground)]">0</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">已完成番茄</div>
+            </div>
+            <div class="surface-subtle rounded-xl py-2.5 px-2">
+              <div id="stat-today-mins" class="text-xl font-semibold tabular-nums text-[var(--foreground)]">0</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">专注分钟</div>
+            </div>
+            <div class="surface-subtle rounded-xl py-2.5 px-2">
+              <div id="stat-done-tasks" class="text-xl font-semibold tabular-nums text-[var(--foreground)]">0</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">已完成任务</div>
+            </div>
+          </div>
+
+          <!-- 目标进度条 -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+              <span>每日目标进度</span>
+              <span id="goal-percent" class="tabular-nums font-medium text-[var(--foreground)]">0%</span>
+            </div>
+            <div class="h-2 rounded-full overflow-hidden bg-[var(--card-border)]">
+              <div id="goal-progress-bar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background-color: var(--primary);"></div>
+            </div>
+          </div>
+
+          <!-- 近 7 天迷你柱状图 -->
+          <div class="pt-2 border-t border-[var(--card-border)] space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[var(--muted-foreground)]">近 7 天专注记录</span>
+              <span id="week-total-label" class="text-[var(--muted-foreground)] tabular-nums">共 0 番茄</span>
+            </div>
+            <div id="week-chart" class="grid grid-cols-7 gap-1.5 items-end h-20 pt-2"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右侧：任务看板 -->
+      <section class="lg:col-span-8 space-y-4 min-w-0">
+        <!-- 添加任务表单与筛选 -->
+        <div class="surface-card rounded-2xl p-4 space-y-3">
+          <form id="add-task-form" class="flex flex-col sm:flex-row gap-2.5">
+            <input
+              id="new-task-input"
+              type="text"
+              placeholder="输入新任务，按回车添加..."
+              maxlength="80"
+              class="flex-1 min-w-0 rounded-xl px-3.5 py-2 text-sm bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]"
+            />
+            <div class="flex items-center gap-2 shrink-0">
+              <select id="new-task-priority" aria-label="优先级" class="rounded-xl px-2.5 py-2 text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] cursor-pointer">
+                <option value="high">高优先</option>
+                <option value="medium" selected>中优先</option>
+                <option value="low">低优先</option>
+              </select>
+              <select id="new-task-est" aria-label="预估番茄数" class="rounded-xl px-2.5 py-2 text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)] cursor-pointer">
+                <option value="1">1 番茄</option>
+                <option value="2" selected>2 番茄</option>
+                <option value="3">3 番茄</option>
+                <option value="4">4 番茄</option>
+                <option value="5">5 番茄</option>
+              </select>
+              <button type="submit" class="btn-primary rounded-xl px-4 py-2 text-xs font-medium whitespace-nowrap cursor-pointer">
+                + 添加
+              </button>
+            </div>
+          </form>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[var(--muted-foreground)] mr-1">筛选：</span>
+              <button type="button" data-filter="all" class="filter-pill px-2.5 py-1 rounded-lg font-medium soft-primary cursor-pointer">全部</button>
+              <button type="button" data-filter="high" class="filter-pill px-2.5 py-1 rounded-lg font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">高优先</button>
+              <button type="button" data-filter="active" class="filter-pill px-2.5 py-1 rounded-lg font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">进行中</button>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="hidden sm:inline text-[var(--muted-foreground)]">支持拖拽卡片跨列移动</span>
+              <button id="clear-done-btn" type="button" class="text-[var(--muted-foreground)] hover:text-[var(--error)] transition-colors cursor-pointer">
+                清空已完成
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 移动端列切换（仅 < md 显示） -->
+        <div class="flex md:hidden surface-subtle rounded-xl p-1 gap-1" role="tablist" aria-label="看板列切换">
+          <button type="button" data-mobile-col="todo" class="mobile-col-tab flex-1 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] text-[var(--foreground)] shadow-sm cursor-pointer">
+            待处理 <span id="m-count-todo" class="tabular-nums opacity-75">0</span>
+          </button>
+          <button type="button" data-mobile-col="doing" class="mobile-col-tab flex-1 py-1.5 rounded-lg text-xs font-medium text-[var(--muted-foreground)] cursor-pointer">
+            进行中 <span id="m-count-doing" class="tabular-nums opacity-75">0</span>
+          </button>
+          <button type="button" data-mobile-col="done" class="mobile-col-tab flex-1 py-1.5 rounded-lg text-xs font-medium text-[var(--muted-foreground)] cursor-pointer">
+            已完成 <span id="m-count-done" class="tabular-nums opacity-75">0</span>
+          </button>
+        </div>
+
+        <!-- 三列看板 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- 待处理 -->
+          <div id="col-todo" data-status="todo" class="kanban-col surface-card rounded-2xl p-3.5 flex flex-col gap-3 min-h-[300px]">
+            <div class="flex items-center justify-between px-1">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-[var(--muted-foreground)]"></span>
+                <h2 class="text-sm font-semibold text-[var(--foreground)]">待处理</h2>
+              </div>
+              <span id="count-todo" class="text-xs font-medium tabular-nums text-[var(--muted-foreground)] px-2 py-0.5 rounded-full surface-subtle">0</span>
+            </div>
+            <div id="list-todo" class="flex-1 flex flex-col gap-2.5 min-h-[120px]"></div>
+          </div>
+
+          <!-- 进行中 -->
+          <div id="col-doing" data-status="doing" class="kanban-col surface-card rounded-2xl p-3.5 flex flex-col gap-3 min-h-[300px]">
+            <div class="flex items-center justify-between px-1">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-[var(--primary)]"></span>
+                <h2 class="text-sm font-semibold text-[var(--foreground)]">进行中</h2>
+              </div>
+              <span id="count-doing" class="text-xs font-medium tabular-nums text-[var(--muted-foreground)] px-2 py-0.5 rounded-full surface-subtle">0</span>
+            </div>
+            <div id="list-doing" class="flex-1 flex flex-col gap-2.5 min-h-[120px]"></div>
+          </div>
+
+          <!-- 已完成 -->
+          <div id="col-done" data-status="done" class="kanban-col surface-card rounded-2xl p-3.5 flex flex-col gap-3 min-h-[300px]">
+            <div class="flex items-center justify-between px-1">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-[var(--success)]"></span>
+                <h2 class="text-sm font-semibold text-[var(--foreground)]">已完成</h2>
+              </div>
+              <span id="count-done" class="text-xs font-medium tabular-nums text-[var(--muted-foreground)] px-2 py-0.5 rounded-full surface-subtle">0</span>
+            </div>
+            <div id="list-done" class="flex-1 flex flex-col gap-2.5 min-h-[120px]"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background-color: color-mix(in srgb, var(--foreground) 32%, transparent);">
+    <div class="surface-card rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="flex items-center justify-between">
+        <h3 id="settings-title" class="text-base font-semibold text-[var(--foreground)]">计时与目标设置</h3>
+        <button id="close-settings-btn" type="button" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] p-1 rounded-lg cursor-pointer" aria-label="关闭">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <label class="flex items-center justify-between gap-3">
+          <span class="text-[var(--foreground)]">专注时长（分钟）</span>
+          <input id="cfg-focus" type="number" min="1" max="120" class="w-20 text-right rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] tabular-nums" />
+        </label>
+        <label class="flex items-center justify-between gap-3">
+          <span class="text-[var(--foreground)]">短休时长（分钟）</span>
+          <input id="cfg-short" type="number" min="1" max="60" class="w-20 text-right rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] tabular-nums" />
+        </label>
+        <label class="flex items-center justify-between gap-3">
+          <span class="text-[var(--foreground)]">长休时长（分钟）</span>
+          <input id="cfg-long" type="number" min="1" max="60" class="w-20 text-right rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] tabular-nums" />
+        </label>
+        <label class="flex items-center justify-between gap-3">
+          <span class="text-[var(--foreground)]">每日目标（番茄数）</span>
+          <input id="cfg-goal" type="number" min="1" max="24" class="w-20 text-right rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] tabular-nums" />
+        </label>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--card-border)]">
+        <button id="reset-demo-btn" type="button" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+          恢复默认示例
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="cancel-settings-btn" type="button" class="btn-ghost rounded-xl px-3.5 py-1.5 text-xs font-medium cursor-pointer">
+            取消
+          </button>
+          <button id="save-settings-btn" type="button" class="btn-primary rounded-xl px-4 py-1.5 text-xs font-medium cursor-pointer">
+            保存
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'antigravity_pomodoro_kanban_v1';
+      const RING_CIRCUMFERENCE = 2 * Math.PI * 96; // 603.1858
+
+      function getTodayKey(offsetDays = 0) {
+        const d = new Date();
+        d.setDate(d.getDate() + offsetDays);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function createDefaultState() {
+        const today = getTodayKey(0);
+        const y1 = getTodayKey(-1);
+        const y2 = getTodayKey(-2);
+        const y3 = getTodayKey(-3);
+        return {
+          settings: {
+            focusMinutes: 25,
+            shortMinutes: 5,
+            longMinutes: 15,
+            dailyGoal: 8,
+            soundEnabled: true,
+          },
+          activeTaskId: 't-2',
+          cycleCount: 1, // 0..4 当前连续专注轮次
+          tasks: [
+            {
+              id: 't-1',
+              title: '拆解本周核心工作目标',
+              priority: 'high',
+              status: 'todo',
+              est: 2,
+              done: 0,
+              createdAt: Date.now() - 3600000 * 3,
+            },
+            {
+              id: 't-2',
+              title: '体验 Antigravity 番茄钟看板',
+              priority: 'medium',
+              status: 'doing',
+              est: 2,
+              done: 1,
+              createdAt: Date.now() - 3600000 * 2,
+            },
+            {
+              id: 't-3',
+              title: '整理读书笔记与下周计划',
+              priority: 'low',
+              status: 'todo',
+              est: 1,
+              done: 0,
+              createdAt: Date.now() - 3600000,
+            },
+            {
+              id: 't-4',
+              title: '开启第一段专注练习',
+              priority: 'medium',
+              status: 'done',
+              est: 1,
+              done: 1,
+              createdAt: Date.now() - 7200000,
+            },
+          ],
+          history: {
+            [y3]: { pomos: 2, minutes: 50 },
+            [y2]: { pomos: 4, minutes: 100 },
+            [y1]: { pomos: 3, minutes: 75 },
+            [today]: { pomos: 1, minutes: 25 },
+          },
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || !parsed.settings || !Array.isArray(parsed.tasks)) {
+            return createDefaultState();
+          }
+          return {
+            ...createDefaultState(),
+            ...parsed,
+            settings: { ...createDefaultState().settings, ...parsed.settings },
+            history: parsed.history || {},
+          };
+        } catch {
+          return createDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {
+          // 沙箱或隐私模式下忽略持久化错误
+        }
+      }
+
+      let state = loadState();
+      let filterMode = 'all';
+      let mobileCol = 'todo';
+      let draggedTaskId = null;
+
+      // 计时器运行时状态
+      let timerMode = 'focus'; // 'focus' | 'short' | 'long'
+      let isRunning = false;
+      let timerInterval = null;
+      let totalSeconds = state.settings.focusMinutes * 60;
+      let remainingSeconds = totalSeconds;
+      let audioCtx = null;
+
+      // DOM 引用
+      const els = {
+        headerDate: document.getElementById('header-date'),
+        soundToggleBtn: document.getElementById('sound-toggle-btn'),
+        soundIconOn: document.getElementById('sound-icon-on'),
+        soundIconOff: document.getElementById('sound-icon-off'),
+        soundLabel: document.getElementById('sound-label'),
+        openSettingsBtn: document.getElementById('open-settings-btn'),
+        closeSettingsBtn: document.getElementById('close-settings-btn'),
+        cancelSettingsBtn: document.getElementById('cancel-settings-btn'),
+        saveSettingsBtn: document.getElementById('save-settings-btn'),
+        resetDemoBtn: document.getElementById('reset-demo-btn'),
+        settingsModal: document.getElementById('settings-modal'),
+        cfgFocus: document.getElementById('cfg-focus'),
+        cfgShort: document.getElementById('cfg-short'),
+        cfgLong: document.getElementById('cfg-long'),
+        cfgGoal: document.getElementById('cfg-goal'),
+        progressRing: document.getElementById('progress-ring'),
+        modeStatusLabel: document.getElementById('mode-status-label'),
+        timerDisplay: document.getElementById('timer-display'),
+        cycleDots: document.getElementById('cycle-dots'),
+        activeTaskTitle: document.getElementById('active-task-title'),
+        clearActiveTaskBtn: document.getElementById('clear-active-task-btn'),
+        resetBtn: document.getElementById('reset-btn'),
+        startPauseBtn: document.getElementById('start-pause-btn'),
+        startPauseLabel: document.getElementById('start-pause-label'),
+        playIcon: document.getElementById('play-icon'),
+        pauseIcon: document.getElementById('pause-icon'),
+        skipBtn: document.getElementById('skip-btn'),
+        statTodayPomos: document.getElementById('stat-today-pomos'),
+        statTodayMins: document.getElementById('stat-today-mins'),
+        statDoneTasks: document.getElementById('stat-done-tasks'),
+        goalBadge: document.getElementById('goal-badge'),
+        goalPercent: document.getElementById('goal-percent'),
+        goalProgressBar: document.getElementById('goal-progress-bar'),
+        weekChart: document.getElementById('week-chart'),
+        weekTotalLabel: document.getElementById('week-total-label'),
+        addTaskForm: document.getElementById('add-task-form'),
+        newTaskInput: document.getElementById('new-task-input'),
+        newTaskPriority: document.getElementById('new-task-priority'),
+        newTaskEst: document.getElementById('new-task-est'),
+        clearDoneBtn: document.getElementById('clear-done-btn'),
+        listTodo: document.getElementById('list-todo'),
+        listDoing: document.getElementById('list-doing'),
+        listDone: document.getElementById('list-done'),
+        countTodo: document.getElementById('count-todo'),
+        countDoing: document.getElementById('count-doing'),
+        countDone: document.getElementById('count-done'),
+        mCountTodo: document.getElementById('m-count-todo'),
+        mCountDoing: document.getElementById('m-count-doing'),
+        mCountDone: document.getElementById('m-count-done'),
+        colTodo: document.getElementById('col-todo'),
+        colDoing: document.getElementById('col-doing'),
+        colDone: document.getElementById('col-done'),
+        toastContainer: document.getElementById('toast-container'),
+      };
+
+      // 工具函数
+      function formatClock(sec) {
+        const safe = Math.max(0, Math.floor(sec));
+        const m = String(Math.floor(safe / 60)).padStart(2, '0');
+        const s = String(safe % 60).padStart(2, '0');
+        return `${m}:${s}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        const tone =
+          type === 'success'
+            ? 'soft-success'
+            : type === 'warning'
+              ? 'soft-warning'
+              : 'soft-primary';
+        toast.className = `toast-enter pointer-events-auto surface-card shadow-lg rounded-xl px-4 py-2.5 text-xs font-medium flex items-center gap-2 border`;
+        toast.innerHTML = `<span class="w-2 h-2 rounded-full ${tone}" style="background-color: currentColor;"></span><span class="text-[var(--foreground)]">${escapeHtml(message)}</span>`;
+        els.toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 2800);
+      }
+
+      function playChime() {
+        if (!state.settings.soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+          const now = audioCtx.currentTime;
+          [523.25, 659.25, 783.99].forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+            gain.gain.setValueAtTime(0.0001, now + idx * 0.14);
+            gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.14 + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.55);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + idx * 0.14);
+            osc.stop(now + idx * 0.14 + 0.6);
+          });
+        } catch {
+          // 忽略音频播放失败
+        }
+      }
+
+      function getModeDuration(mode) {
+        if (mode === 'short') return state.settings.shortMinutes * 60;
+        if (mode === 'long') return state.settings.longMinutes * 60;
+        return state.settings.focusMinutes * 60;
+      }
+
+      function getModeAccent(mode) {
+        if (mode === 'short') return 'var(--success)';
+        if (mode === 'long') return 'var(--chart-2, var(--accent))';
+        return 'var(--primary)';
+      }
+
+      function renderHeader() {
+        const now = new Date();
+        const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+        els.headerDate.textContent = `${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 · ${weekdays[now.getDay()]}`;
+
+        const on = state.settings.soundEnabled;
+        els.soundIconOn.classList.toggle('hidden', !on);
+        els.soundIconOff.classList.toggle('hidden', on);
+        els.soundLabel.textContent = on ? '提示音开' : '提示音关';
+      }
+
+      function renderTimer() {
+        const clock = formatClock(remainingSeconds);
+        els.timerDisplay.textContent = clock;
+
+        const ratio = totalSeconds > 0 ? remainingSeconds / totalSeconds : 0;
+        const offset = RING_CIRCUMFERENCE * (1 - ratio);
+        els.progressRing.setAttribute('stroke-dasharray', String(RING_CIRCUMFERENCE));
+        els.progressRing.setAttribute('stroke-dashoffset', String(offset));
+        els.progressRing.setAttribute('stroke', getModeAccent(timerMode));
+
+        const statusMap = {
+          focus: isRunning ? '深度专注中...' : '准备专注',
+          short: isRunning ? '短暂放松一下' : '短休时间',
+          long: isRunning ? '好好休息一下' : '长休时间',
+        };
+        els.modeStatusLabel.textContent = statusMap[timerMode];
+
+        // 按钮状态
+        els.playIcon.classList.toggle('hidden', isRunning);
+        els.pauseIcon.classList.toggle('hidden', !isRunning);
+        els.startPauseLabel.textContent = isRunning
+          ? '暂停'
+          : timerMode === 'focus'
+            ? '开始专注'
+            : '开始休息';
+
+        // 更新 tab
+        document.querySelectorAll('.mode-tab').forEach((btn) => {
+          btn.classList.toggle('is-active', btn.dataset.mode === timerMode);
+        });
+
+        // 轮次指示点
+        const cycleMod = state.cycleCount % 4;
+        const filled = cycleMod === 0 && timerMode !== 'focus' && state.cycleCount > 0 ? 4 : cycleMod;
+        els.cycleDots.innerHTML = '';
+        for (let i = 0; i < 4; i++) {
+          const dot = document.createElement('span');
+          dot.className = 'w-2 h-2 rounded-full transition-colors';
+          dot.style.backgroundColor = i < filled ? 'var(--primary)' : 'var(--card-border)';
+          els.cycleDots.appendChild(dot);
+        }
+
+        // 当前绑定任务
+        const activeTask = state.tasks.find((t) => t.id === state.activeTaskId);
+        if (activeTask) {
+          els.activeTaskTitle.textContent = `${activeTask.title} (${activeTask.done}/${activeTask.est})`;
+          els.clearActiveTaskBtn.classList.remove('hidden');
+        } else {
+          els.activeTaskTitle.textContent = '未绑定任务（点击任务上的 ▶ 按钮）';
+          els.clearActiveTaskBtn.classList.add('hidden');
+        }
+
+        document.title = isRunning ? `${clock} · 番茄专注` : '番茄专注 · 任务看板';
+      }
+
+      function renderStats() {
+        const todayKey = getTodayKey(0);
+        const todayRec = state.history[todayKey] || { pomos: 0, minutes: 0 };
+        const doneTasksCount = state.tasks.filter((t) => t.status === 'done').length;
+        const goal = Math.max(1, state.settings.dailyGoal);
+        const pct = Math.min(100, Math.round((todayRec.pomos / goal) * 100));
+
+        els.statTodayPomos.textContent = String(todayRec.pomos);
+        els.statTodayMins.textContent = String(todayRec.minutes);
+        els.statDoneTasks.textContent = String(doneTasksCount);
+        els.goalBadge.textContent = `${todayRec.pomos} / ${goal} 番茄`;
+        els.goalPercent.textContent = `${pct}%`;
+        els.goalProgressBar.style.width = `${pct}%`;
+
+        // 近 7 天柱状图
+        const days = [];
+        let maxPomos = 1;
+        let weekTotal = 0;
+        const shortWeek = ['日', '一', '二', '三', '四', '五', '六'];
+        for (let i = -6; i <= 0; i++) {
+          const k = getTodayKey(i);
+          const d = new Date();
+          d.setDate(d.getDate() + i);
+          const count = (state.history[k] && state.history[k].pomos) || 0;
+          weekTotal += count;
+          if (count > maxPomos) maxPomos = count;
+          days.push({
+            key: k,
+            label: i === 0 ? '今天' : shortWeek[d.getDay()],
+            count,
+            isToday: i === 0,
+          });
+        }
+
+        els.weekTotalLabel.textContent = `共 ${weekTotal} 番茄`;
+        els.weekChart.innerHTML = days
+          .map((d) => {
+            const hPct = d.count === 0 ? 8 : Math.max(16, Math.round((d.count / maxPomos) * 100));
+            const barColor = d.isToday
+              ? 'var(--primary)'
+              : d.count > 0
+                ? 'var(--chart-1, color-mix(in srgb, var(--primary) 55%, var(--card-border)))'
+                : 'var(--card-border)';
+            return `
+              <div class="flex flex-col items-center gap-1 h-full justify-end" title="${d.key}：${d.count} 个番茄">
+                <div class="w-full flex-1 flex items-end justify-center">
+                  <div class="bar-fill w-full max-w-[22px] rounded-t-md" style="height: ${hPct}%; background-color: ${barColor}; opacity: ${d.count === 0 ? 0.55 : 1};"></div>
+                </div>
+                <span class="text-xs leading-none ${d.isToday ? 'text-[var(--foreground)] font-medium' : 'text-[var(--muted-foreground)]'}">${d.label}</span>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      function getPriorityBadge(priority) {
+        if (priority === 'high') {
+          return `<span class="soft-error text-xs font-medium px-2 py-0.5 rounded-md">高优先</span>`;
+        }
+        if (priority === 'low') {
+          return `<span class="surface-subtle text-[var(--muted-foreground)] text-xs font-medium px-2 py-0.5 rounded-md">低优先</span>`;
+        }
+        return `<span class="soft-warning text-xs font-medium px-2 py-0.5 rounded-md">中优先</span>`;
+      }
+
+      function createTaskCardElement(task) {
+        const card = document.createElement('article');
+        const isActive = task.id === state.activeTaskId;
+        card.className = `task-card rounded-xl p-3 space-y-2.5 cursor-grab active:cursor-grabbing ${isActive ? 'is-active' : ''}`;
+        card.draggable = true;
+        card.dataset.id = task.id;
+
+        const moveLeftTarget = task.status === 'doing' ? 'todo' : task.status === 'done' ? 'doing' : null;
+        const moveRightTarget = task.status === 'todo' ? 'doing' : task.status === 'doing' ? 'done' : null;
+
+        const moveLeftLabel = task.status === 'doing' ? '移回待处理' : '移回进行中';
+        const moveRightLabel = task.status === 'todo' ? '移至进行中' : '标记完成';
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <p class="text-sm font-medium leading-snug break-words flex-1 min-w-0 ${task.status === 'done' ? 'line-through text-[var(--muted-foreground)]' : 'text-[var(--foreground)]'}">
+              ${escapeHtml(task.title)}
+            </p>
+            <button type="button" data-action="delete" title="删除任务" class="text-[var(--muted-foreground)] hover:text-[var(--error)] p-1 -mt-0.5 -mr-1 rounded-md cursor-pointer shrink-0">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              ${getPriorityBadge(task.priority)}
+              <span class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]" title="已完成 / 预估番茄">
+                ${task.done}/${task.est} 轮
+              </span>
+            </div>
+
+            <div class="flex items-center gap-1">
+              ${moveLeftTarget ? `
+                <button type="button" data-action="move" data-target="${moveLeftTarget}" title="${moveLeftLabel}" class="btn-ghost rounded-md w-7 h-7 inline-flex items-center justify-center cursor-pointer">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>` : ''}
+
+              ${task.status !== 'done' ? `
+                <button type="button" data-action="focus" title="绑定到此任务并专注" class="rounded-md w-7 h-7 inline-flex items-center justify-center cursor-pointer ${isActive ? 'btn-primary' : 'soft-primary hover:opacity-85'}">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                </button>` : ''}
+
+              ${moveRightTarget ? `
+                <button type="button" data-action="move" data-target="${moveRightTarget}" title="${moveRightLabel}" class="btn-ghost rounded-md w-7 h-7 inline-flex items-center justify-center cursor-pointer">
+                  ${moveRightTarget === 'done'
+                    ? `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`
+                    : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>`}
+                </button>` : ''}
+            </div>
+          </div>
+        `;
+
+        // 事件绑定
+        card.addEventListener('dragstart', (e) => {
+          draggedTaskId = task.id;
+          card.classList.add('is-dragging');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', task.id);
+          }
+        });
+
+        card.addEventListener('dragend', () => {
+          draggedTaskId = null;
+          card.classList.remove('is-dragging');
+          document.querySelectorAll('.kanban-col').forEach((c) => c.classList.remove('is-dragover'));
+        });
+
+        card.addEventListener('click', (e) => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const action = btn.dataset.action;
+          if (action === 'delete') {
+            deleteTask(task.id);
+          } else if (action === 'move') {
+            moveTask(task.id, btn.dataset.target);
+          } else if (action === 'focus') {
+            focusTask(task.id);
+          }
+        });
+
+        return card;
+      }
+
+      function renderBoard() {
+        const filtered = state.tasks.filter((t) => {
+          if (filterMode === 'high') return t.priority === 'high';
+          if (filterMode === 'active') return t.status === 'doing';
+          return true;
+        });
+
+        const groups = { todo: [], doing: [], done: [] };
+        filtered.forEach((t) => {
+          if (groups[t.status]) groups[t.status].push(t);
+        });
+
+        const priorityRank = { high: 0, medium: 1, low: 2 };
+        ['todo', 'doing', 'done'].forEach((status) => {
+          groups[status].sort((a, b) => (priorityRank[a.priority] - priorityRank[b.priority]) || (b.createdAt - a.createdAt));
+        });
+
+        const mountColumn = (container, items, emptyHint) => {
+          container.innerHTML = '';
+          if (items.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'flex-1 flex items-center justify-center rounded-xl border border-dashed border-[var(--card-border)] py-8 px-3 text-xs text-[var(--muted-foreground)] text-center';
+            empty.textContent = emptyHint;
+            container.appendChild(empty);
+            return;
+          }
+          items.forEach((task) => container.appendChild(createTaskCardElement(task)));
+        };
+
+        mountColumn(els.listTodo, groups.todo, '暂无待处理任务');
+        mountColumn(els.listDoing, groups.doing, '拖入或点击 ▶ 开始专注');
+        mountColumn(els.listDone, groups.done, '完成后会出现在这里');
+
+        els.countTodo.textContent = String(groups.todo.length);
+        els.countDoing.textContent = String(groups.doing.length);
+        els.countDone.textContent = String(groups.done.length);
+        els.mCountTodo.textContent = String(groups.todo.length);
+        els.mCountDoing.textContent = String(groups.doing.length);
+        els.mCountDone.textContent = String(groups.done.length);
+
+        // 筛选按钮样式
+        document.querySelectorAll('.filter-pill').forEach((btn) => {
+          const active = btn.dataset.filter === filterMode;
+          btn.classList.toggle('soft-primary', active);
+          btn.classList.toggle('text-[var(--muted-foreground)]', !active);
+        });
+
+        applyMobileColVisibility();
+      }
+
+      function applyMobileColVisibility() {
+        const isMobile = window.innerWidth < 768;
+        const map = { todo: els.colTodo, doing: els.colDoing, done: els.colDone };
+        Object.entries(map).forEach(([key, col]) => {
+          if (isMobile) {
+            col.classList.toggle('hidden', key !== mobileCol);
+          } else {
+            col.classList.remove('hidden');
+          }
+        });
+
+        document.querySelectorAll('.mobile-col-tab').forEach((tab) => {
+          const active = tab.dataset.mobileCol === mobileCol;
+          tab.classList.toggle('bg-[var(--card)]', active);
+          tab.classList.toggle('text-[var(--foreground)]', active);
+          tab.classList.toggle('shadow-sm', active);
+          tab.classList.toggle('text-[var(--muted-foreground)]', !active);
+        });
+      }
+
+      function renderAll() {
+        renderHeader();
+        renderTimer();
+        renderStats();
+        renderBoard();
+      }
+
+      // 计时器逻辑
+      function pauseTimer() {
+        isRunning = false;
+        if (timerInterval) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+        }
+        renderTimer();
+      }
+
+      function startTimer() {
+        if (isRunning) return;
+        isRunning = true;
+        timerInterval = setInterval(() => {
+          remainingSeconds -= 1;
+          if (remainingSeconds <= 0) {
+            remainingSeconds = 0;
+            handleTimerComplete();
+          } else {
+            renderTimer();
+          }
+        }, 1000);
+        renderTimer();
+      }
+
+      function switchMode(mode, keepStopped = true) {
+        if (keepStopped) pauseTimer();
+        timerMode = mode;
+        totalSeconds = getModeDuration(mode);
+        remainingSeconds = totalSeconds;
+        renderTimer();
+      }
+
+      function handleTimerComplete() {
+        pauseTimer();
+        playChime();
+
+        if (timerMode === 'focus') {
+          const todayKey = getTodayKey(0);
+          if (!state.history[todayKey]) {
+            state.history[todayKey] = { pomos: 0, minutes: 0 };
+          }
+          state.history[todayKey].pomos += 1;
+          state.history[todayKey].minutes += state.settings.focusMinutes;
+          state.cycleCount += 1;
+
+          const activeTask = state.tasks.find((t) => t.id === state.activeTaskId);
+          if (activeTask) {
+            activeTask.done += 1;
+            if (activeTask.done >= activeTask.est && activeTask.status !== 'done') {
+              showToast(`「${activeTask.title}」已达到预估番茄数！`, 'success');
+            } else {
+              showToast('完成 1 个专注番茄，休息一下吧！', 'success');
+            }
+          } else {
+            showToast('完成 1 个专注番茄，休息一下吧！', 'success');
+          }
+
+          const nextBreak = state.cycleCount % 4 === 0 ? 'long' : 'short';
+          saveState();
+          switchMode(nextBreak, true);
+          renderStats();
+          renderBoard();
+        } else {
+          showToast('休息结束，准备好开始下一轮专注了吗？', 'info');
+          switchMode('focus', true);
+        }
+      }
+
+      // 任务操作
+      function addTask(title, priority, est) {
+        const clean = title.trim();
+        if (!clean) return;
+        const newTask = {
+          id: `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          title: clean,
+          priority,
+          status: 'todo',
+          est: Math.max(1, Number(est) || 1),
+          done: 0,
+          createdAt: Date.now(),
+        };
+        state.tasks.unshift(newTask);
+        saveState();
+        renderBoard();
+        renderStats();
+        showToast(`已添加「${clean}」`, 'success');
+      }
+
+      function deleteTask(id) {
+        state.tasks = state.tasks.filter((t) => t.id !== id);
+        if (state.activeTaskId === id) {
+          state.activeTaskId = null;
+        }
+        saveState();
+        renderAll();
+      }
+
+      function moveTask(id, targetStatus) {
+        const task = state.tasks.find((t) => t.id === id);
+        if (!task || task.status === targetStatus) return;
+        task.status = targetStatus;
+        if (targetStatus === 'done' && state.activeTaskId === id) {
+          state.activeTaskId = null;
+          showToast(`已完成「${task.title}」`, 'success');
+        }
+        saveState();
+        renderAll();
+      }
+
+      function focusTask(id) {
+        const task = state.tasks.find((t) => t.id === id);
+        if (!task) return;
+        if (task.status === 'todo') {
+          task.status = 'doing';
+        }
+        state.activeTaskId = id;
+        if (timerMode !== 'focus') {
+          switchMode('focus', true);
+        }
+        saveState();
+        renderAll();
+        showToast(`已绑定专注任务「${task.title}」`, 'info');
+      }
+
+      // 设置弹窗
+      function openSettings() {
+        els.cfgFocus.value = state.settings.focusMinutes;
+        els.cfgShort.value = state.settings.shortMinutes;
+        els.cfgLong.value = state.settings.longMinutes;
+        els.cfgGoal.value = state.settings.dailyGoal;
+        els.settingsModal.classList.remove('hidden');
+      }
+
+      function closeSettings() {
+        els.settingsModal.classList.add('hidden');
+      }
+
+      function saveSettings() {
+        const clamp = (val, min, max, fallback) => {
+          const n = parseInt(val, 10);
+          if (Number.isNaN(n)) return fallback;
+          return Math.min(max, Math.max(min, n));
+        };
+        state.settings.focusMinutes = clamp(els.cfgFocus.value, 1, 120, 25);
+        state.settings.shortMinutes = clamp(els.cfgShort.value, 1, 60, 5);
+        state.settings.longMinutes = clamp(els.cfgLong.value, 1, 60, 15);
+        state.settings.dailyGoal = clamp(els.cfgGoal.value, 1, 24, 8);
+        saveState();
+        if (!isRunning) {
+          totalSeconds = getModeDuration(timerMode);
+          remainingSeconds = totalSeconds;
+        }
+        closeSettings();
+        renderAll();
+        showToast('设置已保存', 'success');
+      }
+
+      // 绑定事件
+      els.startPauseBtn.addEventListener('click', () => {
+        if (isRunning) pauseTimer();
+        else startTimer();
+      });
+
+      els.resetBtn.addEventListener('click', () => {
+        pauseTimer();
+        totalSeconds = getModeDuration(timerMode);
+        remainingSeconds = totalSeconds;
+        renderTimer();
+      });
+
+      els.skipBtn.addEventListener('click', () => {
+        handleTimerComplete();
+      });
+
+      document.querySelectorAll('.mode-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          switchMode(btn.dataset.mode, true);
+        });
+      });
+
+      els.clearActiveTaskBtn.addEventListener('click', () => {
+        state.activeTaskId = null;
+        saveState();
+        renderAll();
+      });
+
+      els.soundToggleBtn.addEventListener('click', () => {
+        state.settings.soundEnabled = !state.settings.soundEnabled;
+        saveState();
+        renderHeader();
+        showToast(state.settings.soundEnabled ? '已开启完成提示音' : '已静音', 'info');
+      });
+
+      els.addTaskForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        addTask(els.newTaskInput.value, els.newTaskPriority.value, els.newTaskEst.value);
+        els.newTaskInput.value = '';
+        els.newTaskInput.focus();
+      });
+
+      document.querySelectorAll('.filter-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          filterMode = btn.dataset.filter;
+          renderBoard();
+        });
+      });
+
+      document.querySelectorAll('.mobile-col-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          mobileCol = tab.dataset.mobileCol;
+          applyMobileColVisibility();
+        });
+      });
+
+      els.clearDoneBtn.addEventListener('click', () => {
+        const doneCount = state.tasks.filter((t) => t.status === 'done').length;
+        if (doneCount === 0) {
+          showToast('没有已完成的任务可清理', 'info');
+          return;
+        }
+        state.tasks = state.tasks.filter((t) => t.status !== 'done');
+        saveState();
+        renderAll();
+        showToast(`已清空 ${doneCount} 个已完成任务`, 'success');
+      });
+
+      // 拖拽列
+      [els.colTodo, els.colDoing, els.colDone].forEach((col) => {
+        col.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          col.classList.add('is-dragover');
+        });
+        col.addEventListener('dragleave', (e) => {
+          if (!col.contains(e.relatedTarget)) {
+            col.classList.remove('is-dragover');
+          }
+        });
+        col.addEventListener('drop', (e) => {
+          e.preventDefault();
+          col.classList.remove('is-dragover');
+          const id = (e.dataTransfer && e.dataTransfer.getData('text/plain')) || draggedTaskId;
+          if (id) moveTask(id, col.dataset.status);
+        });
+      });
+
+      // 设置弹窗事件
+      els.openSettingsBtn.addEventListener('click', openSettings);
+      els.closeSettingsBtn.addEventListener('click', closeSettings);
+      els.cancelSettingsBtn.addEventListener('click', closeSettings);
+      els.saveSettingsBtn.addEventListener('click', saveSettings);
+      els.settingsModal.addEventListener('click', (e) => {
+        if (e.target === els.settingsModal) closeSettings();
+      });
+      els.resetDemoBtn.addEventListener('click', () => {
+        pauseTimer();
+        state = createDefaultState();
+        timerMode = 'focus';
+        totalSeconds = getModeDuration('focus');
+        remainingSeconds = totalSeconds;
+        saveState();
+        closeSettings();
+        renderAll();
+        showToast('已恢复默认示例数据', 'info');
+      });
+
+      // 键盘快捷键（输入框内不触发）
+      window.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (!els.settingsModal.classList.contains('hidden')) {
+          if (e.key === 'Escape') closeSettings();
+          return;
+        }
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (isRunning) pauseTimer();
+          else startTimer();
+        } else if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          pauseTimer();
+          totalSeconds = getModeDuration(timerMode);
+          remainingSeconds = totalSeconds;
+          renderTimer();
+        }
+      });
+
+      window.addEventListener('resize', applyMobileColVisibility);
+
+      // 首次渲染
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
